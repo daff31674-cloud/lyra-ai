@@ -170,7 +170,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
       <button id="sendBtn" onclick="handleSend()">➤</button>
       <button id="stopBtn" onclick="stopGen()">■</button>
     </div>
-    <div class="hint">Lyra отвечает из локальной базы знаний — без подключения к настоящей языковой модели.</div>
+    <div class="hint">Lyra отвечает через Gemini API.</div>
   </div>
 </div>
 
@@ -418,7 +418,7 @@ function handleSend(){
   input.value=''; autoGrow(input);
   respondTo(text);
 }
-function respondTo(text){
+async function respondTo(text){
   const c = getActive(); if(!c) return;
   document.getElementById('sendBtn').style.display='none';
   document.getElementById('stopBtn').style.display='inline-flex';
@@ -427,14 +427,21 @@ function respondTo(text){
   typingRow.className='msg-row'; typingRow.id='typingRow';
   typingRow.innerHTML = `<div class="avatar ai">✦</div><div class="bubble typing"><span></span><span></span><span></span></div>`;
   el.appendChild(typingRow); el.scrollTop = el.scrollHeight;
-  genTimer = setTimeout(()=>{
-    const reply = composeReply(text);
-    c.messages.push({role:'ai', text:reply});
-    persistChats();
-    document.getElementById('sendBtn').style.display='inline-flex';
-    document.getElementById('stopBtn').style.display='none';
-    renderMessages();
-  }, settings.anim===false ? 50 : 650 + Math.random()*500);
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text })
+    });
+    const data = await res.json();
+    c.messages.push({role:'ai', text: data.reply || 'Пустой ответ от сервера.'});
+  } catch(e) {
+    c.messages.push({role:'ai', text: 'Ошибка связи с сервером: ' + e.message});
+  }
+  persistChats();
+  document.getElementById('sendBtn').style.display='inline-flex';
+  document.getElementById('stopBtn').style.display='none';
+  renderMessages();
 }
 function stopGen(){
   clearTimeout(genTimer);
